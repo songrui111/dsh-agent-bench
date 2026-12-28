@@ -1,0 +1,76 @@
+name: DSH compatibility
+on:
+  schedule:
+    - cron: '7 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Exact DSH version (empty = latest)'
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dsh-compat.yml', '.github/dsh-compat/**']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dsh-compat-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      versions: ${{ steps.scan.outputs.versions }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: node .github/dsh-compat/discover.mjs
+  test:
+    needs: discover
+    if: needs.discover.outputs.versions != '[]'
+    name: Check DSH ${{ matrix.dsh }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        dsh: ${{ fromJSON(needs.discover.outputs.versions) }}
+    permissions:
+      contents: read
+    env:
+      DSH_VERSION: ${{ matrix.dsh }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install exact official DSH release without lifecycle scripts
+        run: |
+          echo "DSH_HOME=$RUNNER_TEMP/dsh-home" >> "$GITHUB_ENV"
+          npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts --no-audit --no-fund --no-save "@deepseek-ai/dsh@$DSH_VERSION" semver@7
+          ln -s "$RUNNER_TEMP/host/node_modules" node_modules
+      - name: Run plugin regression tests
+        run: npm test
+      - name: Check DSH profile, tool definitions and plugin contracts
+        run: node .github/dsh-compat/check.mjs
+      - name: Record result
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          echo "### $GITHUB_REPOSITORY · DSH $DSH_VERSION · $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the first failing step to distinguish dependency or runner errors from plugin API changes." >> "$GITHUB_STEP_SUMMARY"
