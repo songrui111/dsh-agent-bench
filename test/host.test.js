@@ -69,7 +69,10 @@ test('renderOverlay emits an account overlay and nothing for passthrough', () =>
   const yaml = renderOverlay('account')
   assert.match(yaml, /id: llm-deepseek\n\s+disabled: true/)
   assert.match(yaml, /provider: deepseek-account/)
-  assert.match(yaml, /@deepseek-ai\/dsh-llm-deepseek-account/)
+  assert.doesNotMatch(yaml, /insert:|@deepseek-ai/)
+  for (const id of ['credentials', 'authorization', 'deepseek-account', 'llm-deepseek-account']) {
+    assert.ok(yaml.includes('- id: ' + id + '\n  disabled: false'), id)
+  }
 })
 
 // ------------------------------------------------------------ home prep
