@@ -78,3 +78,8 @@ for (const key of ['credentials','authorization','deepseek-account','llm-deepsee
   assert.doesNotMatch(row(rows, key), /disabled:\s*true/)
 }
 assert.match(row(rows, 'agent-default-model'), /provider:\s*deepseek-account/)
+const result = await tools.get('bench_suites').execute({}, { agent: { session: { header: { cwd: home } } } })
+assert.equal(result.ok, true)
+assert.equal(result.source, 'bundled')
+assert(result.suites.some(s => s.cases > 0 && s.assertions > 0))
+console.log('bench_suites returned', result.suites.length, 'bundled suites')

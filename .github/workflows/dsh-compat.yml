@@ -8,9 +8,11 @@ on:
         description: 'Exact DSH version (empty = latest)'
         required: false
         type: string
+  pull_request:
+    paths: ['package.json', '.github/workflows/dsh-compat.yml', '.github/dsh-compat/**']
   push:
     branches: [main]
-    paths: ['.github/workflows/dsh-compat.yml', '.github/dsh-compat/**']
+    paths: ['package.json', '.github/workflows/dsh-compat.yml', '.github/dsh-compat/**']
 
 permissions:
   contents: read

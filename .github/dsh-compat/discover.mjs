@@ -22,6 +22,10 @@ if (env.GITHUB_EVENT_NAME === 'schedule') {
     return valid(v) && published >= from && published <= Date.now() - delay
   })
 }
+// Keep a stable regression pair on PRs, pushes and default manual checks.
+if (!env.REQUESTED && env.GITHUB_EVENT_NAME !== 'schedule') {
+  versions = [...new Set([...versions, '0.4.0-rc.2', '0.4.1-alpha.1'])]
+}
 for (const version of versions) {
   assert(valid(version) && Object.hasOwn(registry.versions, version), 'Expected a published DSH version')
 }
